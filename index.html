@@ -1,0 +1,226 @@
+﻿<!DOCTYPE html><html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lumera Overkill dApp</title>  <style>
+    :root {
+      --bg-1: #05080f;
+      --bg-2: #0b1628;
+      --card: rgba(255,255,255,0.06);
+      --accent: #00f5d4;
+      --accent-2: #1cc8ff;
+      --danger: #ff5c5c;
+      --text: #ffffff;
+      --muted: rgba(255,255,255,0.7);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, Segoe UI, Arial, sans-serif;
+      background:
+        radial-gradient(circle at top, #12203a, transparent 60%),
+        linear-gradient(135deg, var(--bg-1), var(--bg-2));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text);
+    }
+
+    .card {
+      width: 92%;
+      max-width: 440px;
+      padding: 30px;
+      border-radius: 20px;
+      background: var(--card);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(0,245,212,0.15);
+      box-shadow: 0 0 60px rgba(0,245,212,0.15);
+      text-align: center;
+      animation: fadeUp 0.6s ease;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .logo {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 0 25px rgba(0,245,212,0.6);
+    }
+
+    h1 {
+      margin: 8px 0;
+      font-size: 1.8rem;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    p {
+      font-size: 0.95rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    button {
+      margin-top: 22px;
+      width: 100%;
+      padding: 15px;
+      font-size: 16px;
+      border: none;
+      border-radius: 14px;
+      cursor: pointer;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #000;
+      font-weight: 700;
+      box-shadow: 0 12px 28px rgba(0,245,212,0.4);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    .spinner {
+      margin: 16px auto 0;
+      width: 28px;
+      height: 28px;
+      border: 3px solid rgba(255,255,255,0.2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      display: none;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .status {
+      margin-top: 16px;
+      font-size: 0.9rem;
+    }
+
+    .badge {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 6px 14px;
+      font-size: 0.75rem;
+      border-radius: 999px;
+      background: rgba(0,245,212,0.15);
+      color: var(--accent);
+      border: 1px solid rgba(0,245,212,0.35);
+    }
+
+    .info {
+      margin-top: 12px;
+      font-size: 0.85rem;
+      word-break: break-all;
+      color: var(--muted);
+    }
+
+    .copy {
+      cursor: pointer;
+      color: var(--accent);
+      font-size: 0.8rem;
+    }
+
+    .network {
+      margin-top: 14px;
+      font-size: 0.75rem;
+      color: var(--accent-2);
+    }
+
+    .footer {
+      margin-top: 26px;
+      font-size: 0.7rem;
+      opacity: 0.5;
+    }
+  </style></head>
+<body>  <div class="card">
+    <div class="logo"></div>
+    <h1>Lumera dApp</h1>
+    <p>
+      A polished Cosmos SDK demo dApp for the Lumera ecosystem.
+      Connect your wallet to view address and balance.
+    </p><button onclick="connectWallet()">Connect Keplr Wallet</button>
+
+<div class="spinner" id="spinner"></div>
+
+<div class="status" id="status"></div>
+<div class="badge" id="badge" style="display:none;">Connected</div>
+
+<div class="info" id="address"></div>
+<div class="copy" id="copyBtn" style="display:none;" onclick="copyAddress()">Copy address</div>
+<div class="info" id="balance"></div>
+<div class="network" id="network"></div>
+
+<div class="footer">Built by Ekene · Lumera Network</div>
+
+  </div>  <script type="module">
+    import { StargateClient } from "https://cdn.jsdelivr.net/npm/@cosmjs/stargate@1.7.1/+esm";
+
+    window.connectWallet = async function () {
+      const status = document.getElementById("status");
+      const addressDiv = document.getElementById("address");
+      const balanceDiv = document.getElementById("balance");
+      const badge = document.getElementById("badge");
+      const spinner = document.getElementById("spinner");
+      const network = document.getElementById("network");
+      const copyBtn = document.getElementById("copyBtn");
+
+      if (!window.keplr) {
+        status.innerText = "❌ Keplr not detected. Open in Keplr browser or desktop.";
+        return;
+      }
+
+      const chainId = "lumera-mainnet-1";
+      const rpc = "https://rpc.lumera.io";
+      const denom = "ulume";
+      const displayDenom = "LUME";
+
+      try {
+        spinner.style.display = "block";
+        status.innerText = "Connecting wallet...";
+
+        await window.keplr.enable(chainId);
+        const signer = window.keplr.getOfflineSigner(chainId);
+        const accounts = await signer.getAccounts();
+        const address = accounts[0].address;
+
+        const client = await StargateClient.connect(rpc);
+        const balance = await client.getBalance(address, denom);
+
+        const formatted = balance.amount
+          ? (Number(balance.amount) / 1_000_000).toFixed(4)
+          : "0.0000";
+
+        spinner.style.display = "none";
+        status.innerText = "✅ Wallet connected";
+        badge.style.display = "inline-block";
+        addressDiv.innerText = `Address: ${address}`;
+        balanceDiv.innerText = `Balance: ${formatted} ${displayDenom}`;
+        network.innerText = `Network: ${chainId}`;
+        copyBtn.style.display = "block";
+      } catch (err) {
+        console.error(err);
+        spinner.style.display = "none";
+        status.innerText = "❌ Connection failed";
+      }
+    };
+
+    window.copyAddress = function () {
+      const addr = document.getElementById("address").innerText.replace("Address: ", "");
+      navigator.clipboard.writeText(addr);
+      alert("Address copied!");
+    };
+  </script></body>
+</html>
